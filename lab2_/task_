@@ -1,0 +1,517 @@
+# Исключения (ошибки) для проверок
+class StudentError(Exception):
+    pass
+
+class CourseError(Exception):
+    pass
+
+class GradeError(Exception):
+    pass
+
+
+# Кафедра
+class Department:
+    def __init__(self, dep_id, name):
+        self.id = dep_id
+        self.name = name
+
+
+# Дисциплина
+class Discipline:
+    def __init__(self, disc_id, name, department, specialties, semester):
+        self.id = disc_id
+        self.name = name
+        self.department = department
+        self.specialties = specialties  # список специальностей
+        self.semester = semester
+
+
+# Студент
+class Student:
+    def __init__(self, student_id, name, specialty):
+        self.id = student_id
+        self.name = name
+        self.specialty = specialty
+        self.semester = 1
+        self.active = True
+        # Текущие дисциплины: {id_дисциплины: оценка или None}
+        self.disciplines = {}
+        # Изученные дисциплины (для ведомости): список словарей
+        self.completed = []
+
+
+# Факультет (управляет всем)
+class Faculty:
+    def __init__(self, name):
+        self.name = name
+        self.specialties = [
+            "Радиофизика и информационные технологии",
+            "Интеллектуальная электроника",
+            "Кибербезопасность",
+            "Прикладная информатика"
+        ]
+        self.departments = {}
+        self.disciplines = {}
+        self.students = {}
+        self.next_student_id = 1
+        self.fill_data()
+
+    def fill_data(self):
+        # Кафедры ФРиКТ
+        self.departments[1] = Department(1, "Кафедра информатики и компьютерных систем")
+        self.departments[2] = Department(2, "Кафедра кибербезопасности и информационных технологий")
+        self.departments[3] = Department(3, "Кафедра радиофизики и цифровых медиа технологий")
+        self.departments[4] = Department(4, "Кафедра физики и аэрокосмических технологий")
+        self.departments[5] = Department(5, "Кафедра системного анализа и компьютерного моделирования")
+
+        riit = "Радиофизика и информационные технологии"
+        ie = "Интеллектуальная электроника"
+        kb = "Кибербезопасность"
+        pi = "Прикладная информатика"
+
+        # Дисциплины (ID, название, кафедра, специальности, семестр)
+        data = [
+            (1, "Основы кибербезопасности", 2, [riit, ie, kb, pi], 1),
+            (2, "Программирование", 1, [riit, ie, kb, pi], 1),
+            (3, "Общая физика", 4, [riit, ie], 1),
+            (4, "Математический анализ", 5, [riit, ie, pi], 1),
+            (5, "Теория вероятностей и математическая статистика", 5, [ie, kb, pi], 2),
+            (6, "Основы радиоэлектроники", 3, [riit], 2),
+            (7, "Цифровая обработка сигналов", 3, [riit], 3),
+            (8, "Статистическая теория радиотехнических систем", 3, [riit], 4),
+            (9, "Электроника", 4, [ie], 1),
+            (10, "Методы машинного обучения", 1, [ie], 3),
+            (11, "Цифровые измерительные системы", 4, [ie], 3),
+            (12, "Основы криптографии", 2, [kb], 2),
+            (13, "Безопасность операционных систем", 2, [kb], 3),
+            (14, "Сетевая безопасность", 2, [kb], 4),
+            (15, "Системы обнаружения и предотвращения вторжений", 2, [kb], 4),
+            (16, "Дискретная математика и алгоритмы", 1, [pi], 1),
+            (17, "Компьютерная графика", 1, [pi], 2),
+            (18, "Web-программирование", 1, [pi], 3),
+            (19, "Машинное обучение", 1, [pi], 4),
+            (20, "Анализ и обработка больших данных", 1, [pi], 4),
+        ]
+
+        for did, name, dep_id, specs, sem in data:
+            dep = self.departments[dep_id]
+            self.disciplines[did] = Discipline(did, name, dep, specs, sem)
+
+    def get_student(self, student_id):
+        if student_id not in self.students:
+            raise StudentError("Студент с ID=" + str(student_id) + " не найден.")
+        return self.students[student_id]
+
+    def get_active_student(self, student_id):
+        st = self.get_student(student_id)
+        if not st.active:
+            raise StudentError("Студент отчислен.")
+        return st
+
+    # 1. Зачисление студента
+    def enroll_student(self, name, specialty):
+        if name.strip() == "":
+            raise StudentError("ФИО не может быть пустым.")
+        if specialty not in self.specialties:
+            raise StudentError("Такой специальности нет на ФРиКТ.")
+
+        st = Student(self.next_student_id, name, specialty)
+        self.students[st.id] = st
+        self.next_student_id += 1
+        return st
+
+    # 2. Отчисление
+    def expel_student(self, student_id):
+        st = self.get_student(student_id)
+        if not st.active:
+            raise StudentError("Студент уже отчислен.")
+        st.active = False
+        st.disciplines = {}
+
+    # 3. Записать на дисциплину
+    def add_discipline(self, student_id, disc_id):
+        st = self.get_active_student(student_id)
+        if disc_id not in self.disciplines:
+            raise CourseError("Дисциплина не найдена.")
+        disc = self.disciplines[disc_id]
+
+        if st.specialty not in disc.specialties:
+            raise CourseError("Дисциплина не ведётся для вашей специальности.")
+
+        if disc_id in st.disciplines:
+            raise CourseError("Студент уже записан на эту дисциплину.")
+
+        for item in st.completed:
+            if item["disc_id"] == disc_id:
+                raise CourseError("Студент уже изучил эту дисциплину.")
+
+        st.disciplines[disc_id] = None
+
+    # 4. Удалить с дисциплины
+    def remove_discipline(self, student_id, disc_id):
+        st = self.get_active_student(student_id)
+        if disc_id not in st.disciplines:
+            raise CourseError("Студент не записан на эту дисциплину.")
+        del st.disciplines[disc_id]
+
+    # 5. Выставить оценку (1-10)
+    def set_grade(self, student_id, disc_id, grade):
+        st = self.get_active_student(student_id)
+        if disc_id not in st.disciplines:
+            raise CourseError("Студент не записан на эту дисциплину.")
+        if grade < 1 or grade > 10:
+            raise GradeError("Оценка должна быть от 1 до 10.")
+        st.disciplines[disc_id] = grade
+
+    # 6. Перевод на следующий семестр
+    def promote_student(self, student_id):
+        st = self.get_active_student(student_id)
+        if len(st.disciplines) == 0:
+            raise CourseError("Студент не изучает ни одной дисциплины.")
+
+        for disc_id in st.disciplines:
+            grade = st.disciplines[disc_id]
+            disc_name = self.disciplines[disc_id].name
+            if grade is None:
+                raise GradeError("Нет оценки по дисциплине: " + disc_name)
+            if grade < 4:
+                raise GradeError("Не сдана дисциплина: " + disc_name)
+
+        for disc_id in st.disciplines:
+            disc = self.disciplines[disc_id]
+            grade = st.disciplines[disc_id]
+            st.completed.append({
+                "disc_id": disc_id,
+                "name": disc.name,
+                "dep": disc.department.name,
+                "grade": grade,
+                "semester": st.semester
+            })
+
+        st.disciplines = {}
+        st.semester += 1
+
+    # Ведомость по студенту
+    def make_student_report(self, student_id):
+        st = self.get_student(student_id)
+        filename = "student_report_" + str(st.id) + ".txt"
+        lines = []
+        lines.append("ВЕДОМОСТЬ СТУДЕНТА")
+        lines.append("ФИО: " + st.name)
+        lines.append("Специальность: " + st.specialty)
+        lines.append("Семестр: " + str(st.semester))
+        lines.append("Статус: " + ("активен" if st.active else "отчислен"))
+        lines.append("")
+        lines.append("Дисциплины:")
+
+        grades_sum = 0
+        grades_count = 0
+
+        for item in st.completed:
+            lines.append(
+                "  " + item["name"] + " (" + item["dep"] + ") — оценка: " + str(item["grade"])
+            )
+            grades_sum += item["grade"]
+            grades_count += 1
+
+        for disc_id in st.disciplines:
+            disc = self.disciplines[disc_id]
+            g = st.disciplines[disc_id]
+            g_text = "не выставлена" if g is None else str(g)
+            lines.append(
+                "  " + disc.name + " (" + disc.department.name + ") — оценка: " + g_text
+            )
+            if g is not None:
+                grades_sum += g
+                grades_count += 1
+
+        if grades_count > 0:
+            avg = grades_sum / grades_count
+            lines.append("")
+            lines.append("Средний балл: " + str(round(avg, 2)))
+        else:
+            lines.append("Средний балл: нет оценок")
+
+        f = open(filename, "w", encoding="utf-8")
+        f.write("\n".join(lines))
+        f.close()
+        return filename
+
+    # Ведомость по дисциплине
+    def make_discipline_report(self, disc_id):
+        if disc_id not in self.disciplines:
+            raise CourseError("Дисциплина не найдена.")
+        disc = self.disciplines[disc_id]
+        filename = "discipline_report_" + str(disc.id) + ".txt"
+
+        records = []
+        for st in self.students.values():
+            for item in st.completed:
+                if item["disc_id"] == disc_id:
+                    records.append((st.id, st.name, item["grade"], "изучена"))
+            if disc_id in st.disciplines:
+                g = st.disciplines[disc_id]
+                if g is not None:
+                    records.append((st.id, st.name, g, "изучается"))
+                else:
+                    records.append((st.id, st.name, None, "изучается без оценки"))
+
+        grades_sum = 0
+        grades_count = 0
+        for rec in records:
+            if rec[2] is not None:
+                grades_sum += rec[2]
+                grades_count += 1
+
+        lines = []
+        lines.append("ВЕДОМОСТЬ ПО ДИСЦИПЛИНЕ")
+        lines.append("Дисциплина: " + disc.name)
+        lines.append("Кафедра: " + disc.department.name)
+        lines.append("Специальности: " + ", ".join(disc.specialties))
+        if grades_count > 0:
+            lines.append("Средний балл: " + str(round(grades_sum / grades_count, 2)))
+        else:
+            lines.append("Средний балл: нет оценок")
+        lines.append("")
+        lines.append("Студенты:")
+
+        if len(records) == 0:
+            lines.append("  (никто не изучал)")
+        else:
+            for rec in records:
+                g_text = "—" if rec[2] is None else str(rec[2])
+                lines.append(
+                    "  ID=" + str(rec[0]) + " " + rec[1] + " | оценка: " + g_text + " | " + rec[3]
+                )
+
+        f = open(filename, "w", encoding="utf-8")
+        f.write("\n".join(lines))
+        f.close()
+        return filename
+
+
+# ---------- Меню работы с дисциплиной студента ----------
+def discipline_menu(fac, student_id, disc_id):
+    while True:
+        st = fac.get_student(student_id)
+        disc = fac.disciplines[disc_id]
+        g = st.disciplines.get(disc_id)
+        g_text = "не выставлена" if g is None else str(g)
+
+        print("\n--- " + disc.name + " ---")
+        print("Оценка: " + g_text)
+        print("1. Выставить оценку (1-10)")
+        print("2. Удалить дисциплину")
+        print("0. Назад")
+
+        cmd = input("Выбор: ").strip()
+        try:
+            if cmd == "1":
+                val = int(input("Введите оценку (1-10): ").strip())
+                fac.set_grade(student_id, disc_id, val)
+                print("Оценка выставлена.")
+            elif cmd == "2":
+                fac.remove_discipline(student_id, disc_id)
+                print("Дисциплина удалена.")
+                return
+            elif cmd == "0":
+                return
+            else:
+                print("Неверный пункт.")
+        except ValueError:
+            print("Ошибка: введите целое число.")
+        except Exception as e:
+            print("Ошибка:", e)
+
+
+# ---------- Меню студента ----------
+def student_menu(fac, student_id):
+    while True:
+        st = fac.get_student(student_id)
+
+        available = []
+        for d_id in fac.disciplines:
+            disc = fac.disciplines[d_id]
+            if st.specialty in disc.specialties and d_id not in st.disciplines:
+                already_done = False
+                for item in st.completed:
+                    if item["disc_id"] == d_id:
+                        already_done = True
+                        break
+                if not already_done:
+                    available.append(disc)
+
+        print("\n===============================")
+        print("Студент ID=" + str(st.id) + ": " + st.name)
+        print("Специальность: " + st.specialty + " | Семестр: " + str(st.semester))
+        print("===============================")
+
+        enrolled_ids = list(st.disciplines.keys())
+        print("Выбранные дисциплины:")
+        if len(enrolled_ids) == 0:
+            print("  (пока нет)")
+        else:
+            num = 1
+            for d_id in enrolled_ids:
+                disc = fac.disciplines[d_id]
+                g = st.disciplines[d_id]
+                g_text = "не выставлена" if g is None else str(g)
+                print("  " + str(num) + ". " + disc.name + " — оценка: " + g_text)
+                num += 1
+
+        add_num = len(enrolled_ids) + 1
+        prom_num = len(enrolled_ids) + 2
+        rep_num = len(enrolled_ids) + 3
+
+        print("")
+        print("  " + str(add_num) + ". Записать на новую дисциплину")
+        print("  " + str(prom_num) + ". Перевести в следующий семестр")
+        print("  " + str(rep_num) + ". Сделать ведомость студента")
+        print("  0. Назад в главное меню")
+
+        cmd = input("Выберите пункт: ").strip()
+
+        try:
+            if cmd == "0":
+                return
+
+            if cmd.isdigit() and 1 <= int(cmd) <= len(enrolled_ids):
+                disc_id = enrolled_ids[int(cmd) - 1]
+                discipline_menu(fac, student_id, disc_id)
+                continue
+
+            if cmd == str(add_num):
+                if len(available) == 0:
+                    print("Нет доступных дисциплин для записи.")
+                    continue
+                print("Доступные дисциплины:")
+                i = 1
+                for disc in available:
+                    print("  " + str(i) + ". " + disc.name + " (сем. " + str(disc.semester) + ")")
+                    i += 1
+                ans = input("Введите номер (0 — отмена): ").strip()
+                if ans == "0":
+                    continue
+                idx = int(ans)
+                if idx < 1 or idx > len(available):
+                    print("Нет такого номера.")
+                    continue
+                chosen = available[idx - 1]
+                fac.add_discipline(student_id, chosen.id)
+                print("Студент записан.")
+
+            elif cmd == str(prom_num):
+                fac.promote_student(student_id)
+                print("Переведён в следующий семестр!")
+
+            elif cmd == str(rep_num):
+                fname = fac.make_student_report(student_id)
+                print("Сохранено в файл:", fname)
+
+            else:
+                print("Неверный пункт.")
+
+        except ValueError:
+            print("Ошибка: нужно ввести число.")
+        except Exception as e:
+            print("Ошибка:", e)
+
+
+# ---------- Главное меню ----------
+def main():
+    fac = Faculty("ФРиКТ")
+
+    while True:
+        print("\n=== ФАКУЛЬТЕТ ФРиКТ ===")
+        if len(fac.students) == 0:
+            print("Студентов пока нет.")
+        else:
+            print("Студенты:")
+            for st in fac.students.values():
+                status = "" if st.active else " (отчислен)"
+                print("  " + str(st.id) + " — " + st.name + status)
+
+        print("1. Выбрать студента по ID")
+        print("2. Зачислить нового студента")
+        print("3. Отчислить студента по ID")
+        print("4. Ведомость по дисциплине")
+        print("5. Справочник дисциплин")
+        print("0. Выход")
+
+        cmd = input("Выберите действие: ").strip()
+
+        try:
+            if cmd == "0":
+                print("Выход.")
+                break
+
+            elif cmd == "1":
+                if len(fac.students) == 0:
+                    print("Студентов пока нет.")
+                    continue
+                sid = int(input("Введите ID студента: ").strip())
+                student_menu(fac, sid)
+
+            elif cmd == "2":
+                name = input("Введите ФИО: ").strip()
+                print("Специальности:")
+                print("1. Радиофизика и информационные технологии")
+                print("2. Интеллектуальная электроника")
+                print("3. Кибербезопасность")
+                print("4. Прикладная информатика")
+                sp = input("Введите номер (1-4): ").strip()
+                if sp == "1":
+                    spec = "Радиофизика и информационные технологии"
+                elif sp == "2":
+                    spec = "Интеллектуальная электроника"
+                elif sp == "3":
+                    spec = "Кибербезопасность"
+                elif sp == "4":
+                    spec = "Прикладная информатика"
+                else:
+                    print("Неверная специальность.")
+                    continue
+                st = fac.enroll_student(name, spec)
+                print("Зачислен студент ID=" + str(st.id))
+
+            elif cmd == "3":
+                if len(fac.students) == 0:
+                    print("Студентов пока нет.")
+                    continue
+                sid = int(input("Введите ID для отчисления: ").strip())
+                fac.expel_student(sid)
+                print("Отчислен.")
+
+            elif cmd == "4":
+                print("\nСуществующие дисциплины:")
+                for did in fac.disciplines:
+                    d = fac.disciplines[did]
+                    print("  ID=" + str(d.id) + " — " + d.name + " (сем. " + str(d.semester) + ")")
+                ans = input("Введите ID дисциплины (0 — отмена): ").strip()
+                if ans == "0":
+                    continue
+                did = int(ans)
+                fname = fac.make_discipline_report(did)
+                print("Сохранено в файл:", fname)
+
+            elif cmd == "5":
+                print("\nДисциплины ФРиКТ:")
+                for did in fac.disciplines:
+                    d = fac.disciplines[did]
+                    print(
+                        "  ID=" + str(d.id) + " | " + d.name +
+                        " | " + d.department.name +
+                        " | сем." + str(d.semester)
+                    )
+
+            else:
+                print("Неверный пункт.")
+
+        except ValueError:
+            print("Ошибка: нужно ввести число.")
+        except Exception as e:
+            print("Ошибка:", e)
+
+
+if __name__ == "__main__":
+    main()
